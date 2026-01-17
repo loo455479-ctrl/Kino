@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>IT Cinema Pro</title>
+    <style>
+        :root {
+            --ios-red: #ff3b30;
+            --ios-bg: #000000;
+            --glass: rgba(28, 28, 30, 0.9);
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            margin: 0; background: var(--ios-bg); color: white;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+            padding-bottom: 100px; overflow-x: hidden;
+        }
+
+        header {
+            position: fixed; top: 0; width: 100%; height: 60px;
+            background: var(--glass); backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            display: flex; align-items: center; justify-content: center;
+            border-bottom: 0.5px solid var(--border); z-index: 1000;
+        }
+
+        /* Страницы */
+        .page { display: none; padding: 80px 16px 20px; animation: fadeIn 0.2s ease; }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .section-title { font-size: 32px; font-weight: 700; margin-bottom: 20px; }
+
+        /* Категории */
+        .category-tabs { display: flex; gap: 10px; margin-bottom: 20px; overflow-x: auto; white-space: nowrap; }
+        .cat-btn {
+            background: #1c1c1e; border: none; color: #8e8e93;
+            padding: 10px 18px; border-radius: 20px; font-weight: 600; font-size: 14px;
+        }
+        .cat-btn.active { background: var(--ios-red); color: white; }
+
+        /* Поиск */
+        .search-bar {
+            width: 100%; padding: 12px; background: #1c1c1e;
+            border: none; border-radius: 12px; color: white; font-size: 17px; margin-bottom: 20px;
+        }
+
+        /* Сетка видео */
+        .movie-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
+        .movie-card {
+            background: #1c1c1e; border-radius: 14px; overflow: hidden;
+            position: relative; border: 0.5px solid var(--border);
+            aspect-ratio: 2/3;
+        }
+        .movie-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        
+        .movie-info {
+            padding: 10px; background: linear-gradient(to top, rgba(0,0,0,0.9), transparent);
+            position: absolute; bottom: 0; width: 100%; box-sizing: border-box;
+        }
+        .movie-info h3 { margin: 0; font-size: 13px; text-align: center; }
+
+        .season-btn {
+            background: var(--ios-red); border: none; color: white;
+            padding: 6px; border-radius: 8px; font-size: 10px; margin-top: 5px; width: 100%; font-weight: 700;
+        }
+
+        /* Форма загрузки */
+        .upload-box { background: #1c1c1e; padding: 20px; border-radius: 18px; display: flex; flex-direction: column; gap: 10px; }
+        .upload-box input { padding: 14px; background: #2c2c2e; border: none; border-radius: 10px; color: white; }
+
+        /* Таб-бар */
+        .tab-bar {
+            position: fixed; bottom: 0; width: 100%; height: 84px;
+            background: var(--glass); backdrop-filter: blur(25px);
+            display: flex; justify-content: space-around; padding-top: 10px;
+            border-top: 0.5px solid var(--border); z-index: 1000;
+        }
+        .tab-item { text-align: center; color: #8e8e93; font-size: 10px; text-decoration: none; flex: 1; }
+        .tab-item.active { color: var(--ios-red); }
+        .tab-icon { font-size: 24px; display: block; margin-bottom: 4px; }
+
+        /* Модальные окна */
+        #playerModal, #seasonMenu {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 3000; display: none; flex-direction: column;
+        }
+        .modal-header { padding: 50px 20px 20px; display: flex; justify-content: space-between; align-items: center; }
+        .close-btn { color: var(--ios-red); font-weight: 600; cursor: pointer; }
+        iframe { width: 100%; flex-grow: 1; border: none; }
+        .season-item { background: #1c1c1e; margin-bottom: 10px; padding: 15px; border-radius: 12px; }
+    </style>
+</head>
+<body>
+
+    <header><h1>IT Cinema</h1></header>
+
+    <div id="home" class="page active">
+        <div class="category-tabs">
+            <button class="cat-btn active" onclick="filterCat('all', this)">Все</button>
+            <button class="cat-btn" onclick="filterCat('movie', this)">Фильмы</button>
+            <button class="cat-btn" onclick="filterCat('series', this)">Сериалы</button>
+        </div>
+        <div class="movie-grid" id="mainGrid"></div>
+    </div>
+
+    <div id="searchTab" class="page">
+        <div class="section-title">Поиск</div>
+        <input type="text" class="search-bar" placeholder="Название..." oninput="doSearch(this.value)">
+        <div class="movie-grid" id="searchGrid"></div>
+    </div>
+
+    <div id="uploadTab" class="page">
+        <div class="section-title">Загрузить</div>
+        <div class="upload-box">
+            <input type="text" id="upT" placeholder="Название">
+            <input type="text" id="upP" placeholder="Ссылка на картинку">
+            <input type="text" id="upL" placeholder="Ссылка ВК (video-XXX_XXX)">
+            <button class="cat-btn" style="background:var(--ios-red); color:white; width:100%;" onclick="addCustom()">Опубликовать</button>
+        </div>
+    </div>
+
+    <div id="profileTab" class="page">
+        <div class="section-title">Профиль</div>
+        <div style="background:#1c1c1e; padding:30px; border-radius:20px; text-align:center;">
+            <div style="font-size:50px; margin-bottom:10px;">👤</div>
+            <h2 id="uName">Гость</h2>
+            <button class="cat-btn" style="background:white; color:black; width:100%;" onclick="document.getElementById('uName').innerText='Админ'">Войти через Google</button>
+        </div>
+    </div>
+
+    <div id="seasonMenu">
+        <div class="modal-header"><h2>Сезоны</h2><span class="close-btn" onclick="document.getElementById('seasonMenu').style.display='none'">Закрыть</span></div>
+        <div id="sList" style="padding: 20px;"></div>
+    </div>
+
+    <div id="playerModal">
+        <div class="modal-header"><span class="close-btn" onclick="closeP()">Готово</span></div>
+        <div id="vCont" style="flex-grow: 1; display: flex;"></div>
+    </div>
+
+    <nav class="tab-bar">
+        <a href="#" class="tab-item active" onclick="nav('home', this)"><span class="tab-icon">🍿</span>Медиатека</a>
+        <a href="#" class="tab-item" onclick="nav('searchTab', this)"><span class="tab-icon">🔍</span>Поиск</a>
+        <a href="#" class="tab-item" onclick="nav('uploadTab', this)"><span class="tab-icon">📥</span>Загрузить</a>
+        <a href="#" class="tab-item" onclick="nav('profileTab', this)"><span class="tab-icon">👤</span>Профиль</a>
+    </nav>
+
+    <script>
+        // БАЗА ДАННЫХ
+        const movies = [
+            { 
+                title: "Оно (Часть 1)", 
+                type: "movie", 
+                poster: "https://upload.wikimedia.org/wikipedia/ru/a/a2/It_%282017%29_poster.jpg", 
+                oid: "-222609266", id: "456241273" 
+            },
+            { 
+                title: "Оно (Часть 2)", 
+                type: "movie", 
+                poster: "https://upload.wikimedia.org/wikipedia/ru/d/d4/It_Chapter_Two_poster.jpg", 
+                oid: "188624920", id: "456239072" 
+            },
+            { 
+                title: "Очень странные дела", 
+                type: "series", 
+                poster: "https://m.media-amazon.com/images/M/MV5BMjEzMDAxOTUyMV5BMl5BanBnXkFtZTgwNzAxMzYzOTE@._V1_.jpg",
+                seasons: [
+                    { name: "1 сезон", oid: "-217873238", id: "456243123" },
+                    { name: "2 сезон", oid: "666616613", id: "456267416" }
+                ]
+            }
+        ];
+
+        function draw(gridId, data) {
+            const grid = document.getElementById(gridId);
+            grid.innerHTML = "";
+            data.forEach(m => {
+                const isS = m.type === 'series';
+                grid.innerHTML += `
+                    <div class="movie-card">
+                        <img src="${m.poster}" alt="${m.title}" onclick="${isS ? '' : `play('${m.oid}', '${m.id}')`}" onerror="this.src='https://via.placeholder.com/300x450?text=Картинка+грузится...'">
+                        <div class="movie-info">
+                            <h3>${m.title}</h3>
+                            ${isS ? `<button class="season-btn" onclick="openS('${m.title}')">СЕЗОНЫ</button>` : ''}
+                        </div>
+                    </div>`;
+            });
+        }
+
+        function nav(id, el) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            el.classList.add('active');
+            if(id === 'home') draw('mainGrid', movies);
+        }
+
+        function filterCat(t, btn) {
+            document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            draw('mainGrid', t === 'all' ? movies : movies.filter(m => m.type === t));
+        }
+
+        function doSearch(v) {
+            draw('searchGrid', movies.filter(m => m.title.toLowerCase().includes(v.toLowerCase())));
+        }
+
+        function addCustom() {
+            const t = document.getElementById('upT').value;
+            const p = document.getElementById('upP').value;
+            const l = document.getElementById('upL').value;
+            const match = l.match(/video(-?\d+)_(\d+)/);
+            if(match && t) {
+                movies.push({ title: t, type: 'movie', poster: p || 'https://via.placeholder.com/300x450', oid: match[1], id: match[2] });
+                alert("Готово!");
+                nav('home', document.querySelector('.tab-item'));
+            } else alert("Ошибка!");
+        }
+
+        function openS(title) {
+            const m = movies.find(x => x.title === title);
+            const list = document.getElementById('sList');
+            list.innerHTML = "";
+            m.seasons.forEach(s => {
+                list.innerHTML += `<div class="season-item" onclick="play('${s.oid}','${s.id}')">${s.name} <span style="float:right;color:red;">▶</span></div>`;
+            });
+            document.getElementById('seasonMenu').style.display = 'flex';
+        }
+
+        function play(oid, id) {
+            document.getElementById('seasonMenu').style.display = 'none';
+            document.getElementById('vCont').innerHTML = `<iframe src="https://vk.com/video_ext.php?oid=${oid}&id=${id}&hd=2&autoplay=1" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+            document.getElementById('playerModal').style.display = 'flex';
+        }
+
+        function closeP() {
+            document.getElementById('playerModal').style.display = 'none';
+            document.getElementById('vCont').innerHTML = '';
+        }
+
+        draw('mainGrid', movies);
+    </script>
+</body>
+</html>
